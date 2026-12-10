@@ -1,0 +1,21 @@
+"use strict";
+const assert=require("assert");const C=require("../assets/core.js");let n=0;
+function t(nome,fn){fn();n++;console.log("ok "+n+": "+nome);}
+t("escape de HTML",()=>assert.strictEqual(C.escapeHtml('<img src=x onerror="a">'),"&lt;img src=x onerror=&quot;a&quot;&gt;"));
+t("data real",()=>{assert.strictEqual(C.dataValida("2026-02-29"),false);assert.strictEqual(C.dataValida("2026-12-10"),true);});
+t("seção desconhecida falha",()=>assert.ok(C.validar("nada",{}).length));
+t("número negativo falha quando existe campo numérico",()=>{const c=C.SCHEMA.find(c=>c.campos.some(f=>f.tipo==="money"||f.tipo==="int"));if(!c)return;const f=c.campos.find(f=>f.tipo==="money"||f.tipo==="int");const a={};a[f.nome]=-1;assert.ok(C.validar(c.chave,a).some(e=>e.includes(f.rotulo)));});
+t("normaliza texto e vazio",()=>{const c=C.SCHEMA[0];const a={id:" 9 "};a[c.tituloCampo]="  Valor  ";const s=C.normalizar(c.chave,a);assert.strictEqual(s.id,"9");assert.strictEqual(s[c.tituloCampo],"Valor");});
+t("agenda sem criança falha",()=>assert.ok(C.validar("agenda",{data:"2026-12-12",compromisso:"Escola"}).length));
+t("momento sem criança falha",()=>assert.ok(C.validar("momentos",{data:"2026-12-12",titulo:"Parque"}).length));
+t("agenda válida",()=>assert.deepStrictEqual(C.validar("agenda",{criancaId:"1",data:"2026-12-12",compromisso:"Reunião da escola",levar:"Caderno"}),[]));
+t("modelo não tem campo de saúde",()=>{const nomes=C.SCHEMA.flatMap(c=>c.campos.map(f=>f.nome));["vacina","remedio","diagnostico","peso","altura","alergia"].forEach(n=>assert.ok(!nomes.includes(n),n));});
+t("soma dias virando o mês",()=>assert.strictEqual(C.somarDias("2026-12-28",7),"2027-01-04"));
+const estado={criancas:[{id:"1",nome:"Lia"},{id:"2",nome:"Theo"}],agenda:[{criancaId:"1",data:"2026-12-12",compromisso:"Escola",feito:false},{criancaId:"2",data:"2026-12-17",compromisso:"Festa",feito:false},{criancaId:"1",data:"2027-01-20",compromisso:"Longe",feito:false},{criancaId:"1",data:"2026-12-11",compromisso:"Feito",feito:true}],recados:[{titulo:"Assinar",prazo:"2026-12-01",feito:false},{titulo:"Comprar",prazo:"2026-12-20",feito:false},{titulo:"Ok",prazo:"2026-12-01",feito:true}],momentos:[{criancaId:"1",data:"2026-12-09",titulo:"Parque"}]};
+t("sete dias inclui o limite",()=>assert.strictEqual(C.resumo(estado,"2026-12-10").proximosSete,2));
+t("recado vencido só se aberto",()=>assert.strictEqual(C.resumo(estado,"2026-12-10").recadosVencidos,1));
+t("resumo completo",()=>{const r=C.resumo(estado,"2026-12-10");assert.strictEqual(r.criancas,2);assert.strictEqual(r.agendaAberta,3);assert.strictEqual(r.momentos,1);});
+t("vazio não quebra",()=>assert.strictEqual(C.resumo({},"2026-12-10").criancas,0));
+t("CSV seguro contra fórmula",()=>{const c=C.SCHEMA[0];const item={id:"1"};item[c.tituloCampo]="=2+2";const estado={};estado[c.chave]=[item];const csv=C.gerarCSV(estado);assert.ok(csv.startsWith("\ufeff"));assert.ok(csv.includes("'=2+2"));assert.ok(csv.includes("Seção"));});
+t("CSV dobra aspas",()=>{const c=C.SCHEMA[0];const item={id:"1"};item[c.tituloCampo]='a"b';const estado={};estado[c.chave]=[item];assert.ok(C.gerarCSV(estado).includes('a""b'));});
+console.log(n+"/"+n+" testes passaram.");
